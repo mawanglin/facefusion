@@ -105,7 +105,7 @@ apply_wizard_settings() {
     # Load existing settings first so config-mode "keep"/empty fields preserve them,
     # and update-install replays from fnOS do not wipe existing configuration.
     local cur_port="${default_port}" cur_user="admin" cur_access="admin" cur_direct="true"
-    local cur_accel="auto" cur_models="own" cur_args=""
+    local cur_accel="auto" cur_models="own" cur_language="zh_CN" cur_args=""
     local had_settings=0
     if [ -f "${SETTINGS_FILE}" ]; then
         had_settings=1
@@ -117,6 +117,7 @@ apply_wizard_settings() {
         cur_direct="${FACEFUSION_DIRECT:-true}"
         cur_accel="${FACEFUSION_ACCEL:-auto}"
         cur_models="${FACEFUSION_MODELS:-own}"
+        cur_language="${FACEFUSION_LANGUAGE:-zh_CN}"
         cur_args="${FACEFUSION_ARGS:-}"
     fi
 
@@ -130,7 +131,7 @@ apply_wizard_settings() {
     fi
 
     local port="${cur_port}" user="${cur_user}" access="${cur_access}" direct="${cur_direct}"
-    local accel="${cur_accel}" models="${cur_models}" args="${cur_args}"
+    local accel="${cur_accel}" models="${cur_models}" language="${cur_language}" args="${cur_args}"
 
     [ -n "${wizard_port:-}" ] && port="${wizard_port}"
     [ -n "${wizard_username:-}" ] && user="${wizard_username}"
@@ -145,6 +146,9 @@ apply_wizard_settings() {
     fi
     if [ -n "${wizard_models:-}" ] && [ "${wizard_models}" != "keep" ]; then
         models="${wizard_models}"
+    fi
+    if [ -n "${wizard_language:-}" ] && [ "${wizard_language}" != "keep" ]; then
+        language="${wizard_language}"
     fi
     if [ "${mode}" = "install" ]; then
         args="${wizard_args:-}"
@@ -163,6 +167,7 @@ apply_wizard_settings() {
     [[ "${direct}" =~ ^(true|false)$ ]] || fail "直连端口设置无效：${direct}"
     [[ "${accel}" =~ ^(auto|cuda|rocm-gfx906|rocm-std|openvino|cpu)$ ]] || fail "硬件加速设置无效：${accel}"
     [[ "${models}" =~ ^(own|shared)$ ]] || fail "模型目录设置无效：${models}"
+    [[ "${language}" =~ ^(zh_CN|en)$ ]] || fail "界面语言设置无效：${language}"
     if has_unsafe_char "${args}"; then
         fail "附加启动参数含有不允许的字符（不能有引号、反斜杠、\$ ; & | < > ( ) { } * ? ! # 和换行）"
     fi
@@ -188,6 +193,7 @@ apply_wizard_settings() {
         echo "FACEFUSION_DIRECT=${direct}"
         echo "FACEFUSION_ACCEL=${accel}"
         echo "FACEFUSION_MODELS=${models}"
+        echo "FACEFUSION_LANGUAGE=${language}"
         echo "FACEFUSION_ARGS='${args}'"
     } > "${SETTINGS_FILE}"
     fix_owner "${TRIM_PKGVAR}"

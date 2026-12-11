@@ -16,5 +16,20 @@ LOCALES : Locales =\
 			'model_dropdown': 'FRAME COLORIZER MODEL',
 			'size_dropdown': 'FRAME COLORIZER SIZE'
 		}
+	},
+	'zh_CN':
+	{
+		'help':
+		{
+			'model': '选择用于画面上色的模型',
+			'size': '指定送入上色模型的画面尺寸',
+			'blend': '将上色结果与原画面混合的比例'
+		},
+		'uis':
+		{
+			'blend_slider': '画面上色混合比例',
+			'model_dropdown': '画面上色模型',
+			'size_dropdown': '画面上色尺寸'
+		}
 	}
 }

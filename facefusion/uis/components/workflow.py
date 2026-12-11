@@ -14,7 +14,7 @@ def render() -> None:
 
 	WORKFLOW_STRATEGY_DROPDOWN = gradio.Dropdown(
 		label = translator.get('uis.workflow_strategy_dropdown'),
-		choices = facefusion.choices.workflow_strategies,
+		choices = translator.translate_choices(facefusion.choices.workflow_strategies, 'workflow_strategy'),
 		value = state_manager.get_item('workflow_strategy')
 	)
 

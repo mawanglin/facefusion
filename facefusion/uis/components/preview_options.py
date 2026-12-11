@@ -35,7 +35,7 @@ def render() -> None:
 		PREVIEW_MODE_DROPDOWN = gradio.Dropdown(
 			label = translator.get('uis.preview_mode_dropdown'),
 			value = uis_choices.preview_modes[0],
-			choices = uis_choices.preview_modes,
+			choices = translator.translate_choices(uis_choices.preview_modes, 'preview_mode'),
 			visible = True
 		)
 		PREVIEW_RESOLUTION_DROPDOWN = gradio.Dropdown(

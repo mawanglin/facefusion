@@ -182,6 +182,7 @@ args=(
     --setenv FACEFUSION_GATEWAY_ACCESS "${FACEFUSION_GATEWAY_ACCESS:-admin}"
     --setenv FACEFUSION_DIRECT "${FACEFUSION_DIRECT:-true}"
     --setenv FACEFUSION_ACCEL "${FACEFUSION_ACCEL:-auto}"
+    --setenv FACEFUSION_LANGUAGE "${FACEFUSION_LANGUAGE:-zh_CN}"
     --setenv FACEFUSION_ARGS "${FACEFUSION_ARGS:-}"
     --chdir /opt/facefusion
 )

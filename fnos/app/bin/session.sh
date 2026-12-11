@@ -243,7 +243,7 @@ fi
 cd /opt/facefusion || die "/opt/facefusion is missing from the rootfs"
 exit_times=()
 while :; do
-    log "starting FaceFusion on 127.0.0.1:${BACKEND_PORT} (backend=${ACTIVE_BACKEND}, provider=${ACTIVE_PROVIDER}, extra=${FACEFUSION_ARGS:-none})"
+    log "starting FaceFusion on 127.0.0.1:${BACKEND_PORT} (backend=${ACTIVE_BACKEND}, provider=${ACTIVE_PROVIDER}, lang=${FACEFUSION_LANGUAGE:-zh_CN}, extra=${FACEFUSION_ARGS:-none})"
     python3 facefusion.py "${BASE_ARGS[@]}" "${EXTRA_ARGS[@]}" &
     FF_PID=$!
     wait "${FF_PID}"

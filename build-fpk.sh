@@ -384,7 +384,7 @@ build_variant() {
             other_share="FaceFusion-ROCm"
             default_port="7860"
             backend_port_pref="17860"
-            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），内置 NVIDIA CUDA 12、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 ROCm 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
+            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），内置中英双语界面（默认简体中文）、NVIDIA CUDA 12、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 ROCm 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
             ;;
         rocm)
             appname="facefusion-rocm"
@@ -393,7 +393,7 @@ build_variant() {
             other_share="FaceFusion-CUDA"
             default_port="7861"
             backend_port_pref="17861"
-            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），同时内置 AMD gfx906（MI50/MI60/Radeon VII）专用 ROCm、主流 AMD ROCm 7.0、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 CUDA 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
+            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），内置中英双语界面（默认简体中文），同时内置 AMD gfx906（MI50/MI60/Radeon VII）专用 ROCm、主流 AMD ROCm 7.0、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 CUDA 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
             ;;
         *)
             die "unknown variant: ${variant} (expected cuda | rocm | all)"
