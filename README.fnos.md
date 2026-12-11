@@ -8,8 +8,8 @@
 
 | 版本包名 | 应用 ID | 默认端口 | 应用共享文件夹 | 内置加速后端 | 宿主机要求 |
 |---|---|---|---|---|---|
-| `facefusion-cuda_3.9.2-cob.4_amd64.fpk` | `facefusion-cuda` | `7860` | `FaceFusion-CUDA` | **NVIDIA CUDA 12**（`onnxruntime-gpu 1.24.4` + CUDA 12 / cuDNN 9）+ **Intel 核显**（`onnxruntime-openvino 1.24.1` + OpenCL/Level-Zero）+ **CPU** | 有 N 卡时只需飞牛已装 NVIDIA 驱动；无 N 卡自动切 Intel 核显或 CPU |
-| `facefusion-rocm_3.9.2-cob.4_amd64.fpk` | `facefusion-rocm` | `7861` | `FaceFusion-ROCm` | **AMD gfx906 专用 ROCm**（自编译含 `gfx906` 内核的 `onnxruntime-rocm 1.22.2` + `mixa3607` ROCm 7.x）+ **主流 AMD ROCm 7.0**（官方 `onnxruntime-rocm 1.22.2.post3`，覆盖 gfx908/90a/942/950/1030/1100/1101/1200/1201）+ **Intel 核显 OpenVINO** + **CPU** | 无需宿主机 ROCm；自动读取 `/sys/class/kfd` 的 `gfx_target_version` 区分 `gfx906`（`90006`）与其他主流 A 卡 |
+| `facefusion-cuda_3.9.2-cob.5_amd64.fpk` | `facefusion-cuda` | `7860` | `FaceFusion-CUDA` | **NVIDIA CUDA 12**（`onnxruntime-gpu 1.24.4` + CUDA 12 / cuDNN 9）+ **Intel 核显**（`onnxruntime-openvino 1.24.1` + OpenCL/Level-Zero）+ **CPU** | 有 N 卡时只需飞牛已装 NVIDIA 驱动；无 N 卡自动切 Intel 核显或 CPU |
+| `facefusion-rocm_3.9.2-cob.5_amd64.fpk` | `facefusion-rocm` | `7861` | `FaceFusion-ROCm` | **AMD gfx906 专用 ROCm**（自编译含 `gfx906` 内核的 `onnxruntime-rocm 1.22.2` + `mixa3607` ROCm 7.x）+ **主流 AMD ROCm 7.0**（官方 `onnxruntime-rocm 1.22.2.post3`，覆盖 gfx908/90a/942/950/1030/1100/1101/1200/1201）+ **Intel 核显 OpenVINO** + **CPU** | 无需宿主机 ROCm；自动读取 `/sys/class/kfd` 的 `gfx_target_version` 区分 `gfx906`（`90006`）与其他主流 A 卡 |
 
 - **深度中英双语界面（默认简体中文）**：完整汉化核心界面标签、11 个处理器参数项、运行日志及枚举下拉/多选项（模型名与内部参数值保持原样，完全兼容原版配置与任务文件）；可在安装向导或应用设置中一键切换「简体中文 / English」（对应环境变量 `FACEFUSION_LANGUAGE=zh_CN|en`）。
 - 安装向导与应用设置中均可选择推理后端：**自动检测（默认）**，或手动强制指定独显 / Intel 核显 / CPU；更换显卡无需重装 FPK。
@@ -46,4 +46,4 @@
 REUSE_BASE=1 ./build-fpk.sh rocm
 ```
 
-产物输出在 `dist-fnos/`（每个变体自动仅保留最新 2 个版本）。常用环境变量：`COB_REV=4`（小版本号）、`REUSE_BASE=1`（复用公共基础 rootfs）、`REUSE_ROOTFS=1`（仅改 `fnos/` 脚本时快速重打包）。
+产物输出在 `dist-fnos/`（每个变体自动仅保留最新 2 个版本）。常用环境变量：`COB_REV=5`（小版本号）、`REUSE_BASE=1`（复用公共基础 rootfs）、`REUSE_ROOTFS=1`（仅改 `fnos/` 脚本时快速重打包）。

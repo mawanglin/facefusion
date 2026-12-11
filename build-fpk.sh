@@ -266,6 +266,7 @@ Pin-Priority: 600
 EOF
             $APT update
             $APT install -y --no-install-recommends \
+                libstdc++-13-dev libc6-dev \
                 hip-runtime-amd7.0.0 \
                 rocblas7.0.0 \
                 hipblas7.0.0 \

@@ -46,7 +46,9 @@ has_intel_gpu() {
 
 probe_ort_provider() {
     local want="$1"
-    python3 - "$want" <<'PY' 2>/dev/null
+    env GLIBC_TUNABLES="glibc.rtld.optional_static_tls=65536" \
+        ${PY_LD_PRELOAD:+LD_PRELOAD="${PY_LD_PRELOAD}"} \
+        python3 - "$want" <<'PY' 2>/dev/null
 import sys
 want = sys.argv[1]
 import onnxruntime as ort
@@ -58,10 +60,11 @@ PY
 setup_backend_env() {
     local mode="$1"
     local base_path="/opt/ff-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-    unset PYTHONPATH LD_LIBRARY_PATH ROCM_PATH HSA_OVERRIDE_GFX_VERSION
+    unset PYTHONPATH LD_LIBRARY_PATH ROCM_PATH HSA_OVERRIDE_GFX_VERSION PY_LD_PRELOAD CPLUS_INCLUDE_PATH
     export PATH="${base_path}"
     ACTIVE_PROVIDER="cpu"
     ACTIVE_BACKEND="${mode}"
+    PY_LD_PRELOAD=""
 
     case "${mode}" in
         cuda)
@@ -84,10 +87,11 @@ setup_backend_env() {
             export PYTHONPATH="${ep}"
             export LD_LIBRARY_PATH="/opt/rocm-gfx906/lib:/opt/rocm-gfx906/lib/llvm/lib"
             export PATH="/opt/rocm-gfx906/bin:${PATH}"
-            export HSA_OVERRIDE_GFX_VERSION="9.0.6"
             export MIOPEN_USER_DB_PATH="${HOME}/.caches/miopen-gfx906"
             export MIOPEN_CUSTOM_CACHE_DIR="${HOME}/.caches/miopen-gfx906"
+            export CPLUS_INCLUDE_PATH="/usr/include/c++/13:/usr/include/x86_64-linux-gnu/c++/13:/usr/include"
             mkdir -p "${MIOPEN_USER_DB_PATH}"
+            PY_LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libstdc++.so.6:/usr/lib/x86_64-linux-gnu/libgomp.so.1:/opt/rocm-gfx906/lib/libamdhip64.so"
             ACTIVE_PROVIDER="rocm"
             ;;
         rocm-std)
@@ -99,7 +103,9 @@ setup_backend_env() {
             export PATH="/opt/rocm-std/bin:${PATH}"
             export MIOPEN_USER_DB_PATH="${HOME}/.caches/miopen-std"
             export MIOPEN_CUSTOM_CACHE_DIR="${HOME}/.caches/miopen-std"
+            export CPLUS_INCLUDE_PATH="/usr/include/c++/13:/usr/include/x86_64-linux-gnu/c++/13:/usr/include"
             mkdir -p "${MIOPEN_USER_DB_PATH}"
+            PY_LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libstdc++.so.6:/usr/lib/x86_64-linux-gnu/libgomp.so.1:/opt/rocm-std/lib/libamdhip64.so"
             ACTIVE_PROVIDER="rocm"
             ;;
         openvino)
@@ -246,7 +252,9 @@ cd /opt/facefusion || die "/opt/facefusion is missing from the rootfs"
 exit_times=()
 while :; do
     log "starting FaceFusion on 127.0.0.1:${BACKEND_PORT} (backend=${ACTIVE_BACKEND}, provider=${ACTIVE_PROVIDER}, lang=${FACEFUSION_LANGUAGE:-zh_CN}, extra=${FACEFUSION_ARGS:-none})"
-    python3 facefusion.py "${BASE_ARGS[@]}" "${EXTRA_ARGS[@]}" &
+    env GLIBC_TUNABLES="glibc.rtld.optional_static_tls=65536" \
+        ${PY_LD_PRELOAD:+LD_PRELOAD="${PY_LD_PRELOAD}"} \
+        python3 facefusion.py "${BASE_ARGS[@]}" "${EXTRA_ARGS[@]}" &
     FF_PID=$!
     wait "${FF_PID}"
     EXIT_CODE=$?

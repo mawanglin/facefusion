@@ -122,6 +122,7 @@ log "building onnxruntime-rocm v${ORT_VER} for gfx906 (jobs=${JOBS})"
 run_sandbox "${BUILD_ROOT}" /bin/bash -eux -c "
     unset LD_PRELOAD
     export PATH=/opt/build-venv/bin:/opt/rocm/bin:\$PATH
+    export HIPCC_COMPILE_FLAGS_APPEND=\"-DNDEBUG -mprintf-kind=buffered\"
     cd /src/onnxruntime
     ./build.sh \
         --config Release \
@@ -138,6 +139,8 @@ run_sandbox "${BUILD_ROOT}" /bin/bash -eux -c "
         --allow_running_as_root \
         --cmake_extra_defines \
             CMAKE_HIP_ARCHITECTURES=gfx906 \
+            \"CMAKE_HIP_FLAGS=-DNDEBUG -mprintf-kind=buffered\" \
+            \"CMAKE_HIP_FLAGS_RELEASE=-O3 -DNDEBUG -mprintf-kind=buffered\" \
             FETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER \
             onnxruntime_USE_COMPOSABLE_KERNEL=OFF \
             onnxruntime_BUILD_UNIT_TESTS=OFF
@@ -158,6 +161,10 @@ with zipfile.ZipFile(whl) as z:
 targets = sorted(set(t.decode() for t in re.findall(rb'amdgcn-amd-amdhsa--[a-z0-9:+-]+', data)))
 print("Verified FATBIN targets in built wheel:", targets)
 assert any("gfx906" in t for t in targets), f"gfx906 NOT found in fatbin! {targets}"
+hc_count = data.count(b'hidden_hostcall_buffer')
+ockl_count = data.count(b'__ockl_hostcall')
+print(f"Hostcall check: hidden_hostcall_buffer={hc_count}, __ockl_hostcall={ockl_count}")
+assert ockl_count == 0 and hc_count <= 30, f"Unexpected hostcall symbols in gfx906 wheel: {hc_count}/{ockl_count}"
 PY
 
 log "DONE: ${OUT_WHL} ($(stat -c %s "${OUT_WHL}" | numfmt --to=iec))"

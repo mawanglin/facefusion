@@ -30,6 +30,15 @@ s = s.replace(
 s = s.replace(" ${ROCM_SMI_LIBRARY}", "")
 s = s.replace("  include_directories(${ROCM_SMI_INCLUDE_DIR})\n", "")
 s = s.replace("  link_directories(${ROCM_SMI_LIB_DIR})\n", "")
+beam_workaround = """
+# Work around AMD clang-24 InlinerPass segfault on beam_search_topk.cu with -DNDEBUG
+set(_ort_beam_topk_cu "${CMAKE_CURRENT_BINARY_DIR}/amdgpu/onnxruntime/contrib_ops/rocm/transformers/beam_search_topk.cu")
+if(EXISTS "${_ort_beam_topk_cu}" OR onnxruntime_USE_ROCM)
+  set_source_files_properties("${_ort_beam_topk_cu}" PROPERTIES COMPILE_OPTIONS "-fno-inline")
+endif()
+"""
+if "_ort_beam_topk_cu" not in s:
+    s = s + beam_workaround
 open(p, "w").write(s)
 
 p = os.path.join(root, "onnxruntime/core/providers/rocm/rocm_pch.h")
