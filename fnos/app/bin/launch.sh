@@ -15,8 +15,10 @@ fi
 LIBDIR="${ROOTFS}/usr/lib/x86_64-linux-gnu"
 
 # shellcheck source=/dev/null
+[ -f "${APPDEST}/bin/backend.env" ] && . "${APPDEST}/bin/backend.env"
+# shellcheck source=/dev/null
 [ -f "${PKGVAR}/settings.env" ] && . "${PKGVAR}/settings.env"
-PORT="${FACEFUSION_PORT:-7860}"
+PORT="${FACEFUSION_PORT:-${FNOS_DEFAULT_PORT:-7860}}"
 
 HOME_DIR="${PKGVAR}/home"
 mkdir -p "${HOME_DIR}/.caches" "${HOME_DIR}/tmp"
@@ -30,6 +32,7 @@ mkdir -p "${SHARE}/models" "${SHARE}/examples" "${SHARE}/jobs" "${SHARE}/output"
 auth_args=()
 auth_notes=()
 auth_names=()
+auth_reals=()
 IFS=':' read -r -a auth_paths <<< "${TRIM_DATA_ACCESSIBLE_PATHS:-}"
 for auth_path in "${auth_paths[@]}"; do
     [ -n "${auth_path}" ] || continue
@@ -48,6 +51,7 @@ for auth_path in "${auth_paths[@]}"; do
         auth_notes+=("authorized directory skipped (the app user cannot open it): ${auth_real}")
         continue
     fi
+    auth_reals+=("${auth_real}")
     auth_name="$(basename -- "${auth_real}")"
     auth_target="${auth_name}"
     auth_n=1
@@ -64,6 +68,34 @@ for auth_path in "${auth_paths[@]}"; do
     auth_args+=(--bind "${auth_real}" "/mnt/${auth_target}")
     auth_notes+=("authorized directory ${auth_real} -> /mnt/${auth_target}")
 done
+
+# Models directory: own app share by default, or an authorized user folder so
+# CUDA and ROCm variants can share one model library (matching Strata's design).
+MODELS_DIR="${SHARE}/models"
+models_note="models: in app share (${MODELS_DIR})"
+if [ "${FACEFUSION_MODELS:-own}" = "shared" ]; then
+    picked=""
+    for p in "${auth_reals[@]}"; do
+        p="${p%/}"
+        case "${p}" in
+            */@appshare/"${FNOS_OTHER_SHARE:-//}") cand="${p}/models" ;;
+            */@appshare/"${FNOS_OTHER_SHARE:-//}"/models) cand="${p}" ;;
+            */FaceFusion | */facefusion) cand="${p}" ;;
+            *) cand="${p}/FaceFusion" ;;
+        esac
+        mkdir -p "${cand}" 2>/dev/null || true
+        if [ -d "${cand}" ] && [ -w "${cand}" ] && [ -x "${cand}" ]; then
+            picked="${cand}"
+            break
+        fi
+    done
+    if [ -n "${picked}" ]; then
+        MODELS_DIR="${picked}"
+        models_note="models: in authorized folder (shared with other variant when authorized there too): ${MODELS_DIR}"
+    else
+        models_note="models: authorized folder requested, but none writable (add one in Settings -> Authorized Directories, then restart); falling back to ${MODELS_DIR}"
+    fi
+fi
 
 # NVIDIA host driver passthrough (only driver user-space libs & device nodes;
 # CUDA toolkit & cuDNN live inside the bundled rootfs).
@@ -122,7 +154,7 @@ args=(
     --tmpfs /var/tmp
     --bind "${HOME_DIR}" /home/ff
     --bind "${SHARE}" /share
-    --bind "${SHARE}/models" /opt/facefusion/.assets/models
+    --bind "${MODELS_DIR}" /opt/facefusion/.assets/models
     --bind "${SHARE}/examples" /opt/facefusion/.assets/examples
     --bind "${SHARE}/jobs" /opt/facefusion/.jobs
     --bind "${HOME_DIR}/.caches" /opt/facefusion/.caches
@@ -158,6 +190,7 @@ if [ "${1:-}" != "exec" ]; then
     for auth_note in "${auth_notes[@]}"; do
         echo "$(date '+%F %T') [launch] ${auth_note}" >&2
     done
+    echo "$(date '+%F %T') [launch] ${models_note}" >&2
     if [ "${#nv_bound[@]}" -gt 0 ]; then
         echo "$(date '+%F %T') [launch] NVIDIA host driver libraries bound: ${#nv_bound[@]}" >&2
     fi

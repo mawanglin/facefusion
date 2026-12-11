@@ -91,14 +91,70 @@ has_unsafe_char() {
     return 1
 }
 
+# Usage: apply_wizard_settings [install|config]
 apply_wizard_settings() {
-    local port="${wizard_port:-7860}"
-    local user="${wizard_username:-admin}"
-    local access="${wizard_gateway_access:-admin}"
-    local direct="${wizard_direct:-true}"
-    local accel="${wizard_accel:-auto}"
-    local args="${wizard_args:-}"
+    local mode="${1:-config}"
     local htpasswd="${TRIM_PKGVAR}/home/.htpasswd"
+    local default_port="7860"
+    if [ -f "${TRIM_APPDEST}/bin/backend.env" ]; then
+        # shellcheck source=/dev/null
+        . "${TRIM_APPDEST}/bin/backend.env"
+        default_port="${FNOS_DEFAULT_PORT:-7860}"
+    fi
+
+    # Load existing settings first so config-mode "keep"/empty fields preserve them,
+    # and update-install replays from fnOS do not wipe existing configuration.
+    local cur_port="${default_port}" cur_user="admin" cur_access="admin" cur_direct="true"
+    local cur_accel="auto" cur_models="own" cur_args=""
+    local had_settings=0
+    if [ -f "${SETTINGS_FILE}" ]; then
+        had_settings=1
+        # shellcheck source=/dev/null
+        . "${SETTINGS_FILE}"
+        cur_port="${FACEFUSION_PORT:-${default_port}}"
+        cur_user="${FACEFUSION_USER:-admin}"
+        cur_access="${FACEFUSION_GATEWAY_ACCESS:-admin}"
+        cur_direct="${FACEFUSION_DIRECT:-true}"
+        cur_accel="${FACEFUSION_ACCEL:-auto}"
+        cur_models="${FACEFUSION_MODELS:-own}"
+        cur_args="${FACEFUSION_ARGS:-}"
+    fi
+
+    # fnOS replays the first-install wizard answers during an update/reinstall.
+    # Keep existing settings and password intact instead of overwriting them.
+    if [ "${mode}" = "install" ] && [ "${had_settings}" = "1" ]; then
+        if [ "${cur_direct}" = "false" ] || [ -s "${htpasswd}" ]; then
+            log_msg "update / reinstall: the current settings and password are kept"
+            return 0
+        fi
+    fi
+
+    local port="${cur_port}" user="${cur_user}" access="${cur_access}" direct="${cur_direct}"
+    local accel="${cur_accel}" models="${cur_models}" args="${cur_args}"
+
+    [ -n "${wizard_port:-}" ] && port="${wizard_port}"
+    [ -n "${wizard_username:-}" ] && user="${wizard_username}"
+    if [ -n "${wizard_gateway_access:-}" ] && [ "${wizard_gateway_access}" != "keep" ]; then
+        access="${wizard_gateway_access}"
+    fi
+    if [ -n "${wizard_direct:-}" ] && [ "${wizard_direct}" != "keep" ]; then
+        direct="${wizard_direct}"
+    fi
+    if [ -n "${wizard_accel:-}" ] && [ "${wizard_accel}" != "keep" ]; then
+        accel="${wizard_accel}"
+    fi
+    if [ -n "${wizard_models:-}" ] && [ "${wizard_models}" != "keep" ]; then
+        models="${wizard_models}"
+    fi
+    if [ "${mode}" = "install" ]; then
+        args="${wizard_args:-}"
+    elif [ -n "${wizard_args:-}" ]; then
+        if [ "${wizard_args}" = "-" ]; then
+            args=""
+        else
+            args="${wizard_args}"
+        fi
+    fi
 
     [[ "${port}" =~ ^[0-9]+$ ]] && [ "${port}" -ge 1024 ] && [ "${port}" -le 65535 ] \
         || fail "端口无效：${port}"
@@ -106,6 +162,7 @@ apply_wizard_settings() {
     [[ "${access}" =~ ^(admin|all)$ ]] || fail "访问权限设置无效：${access}"
     [[ "${direct}" =~ ^(true|false)$ ]] || fail "直连端口设置无效：${direct}"
     [[ "${accel}" =~ ^(auto|cuda|rocm-gfx906|rocm-std|openvino|cpu)$ ]] || fail "硬件加速设置无效：${accel}"
+    [[ "${models}" =~ ^(own|shared)$ ]] || fail "模型目录设置无效：${models}"
     if has_unsafe_char "${args}"; then
         fail "附加启动参数含有不允许的字符（不能有引号、反斜杠、\$ ; & | < > ( ) { } * ? ! # 和换行）"
     fi
@@ -130,6 +187,7 @@ apply_wizard_settings() {
         echo "FACEFUSION_GATEWAY_ACCESS=${access}"
         echo "FACEFUSION_DIRECT=${direct}"
         echo "FACEFUSION_ACCEL=${accel}"
+        echo "FACEFUSION_MODELS=${models}"
         echo "FACEFUSION_ARGS='${args}'"
     } > "${SETTINGS_FILE}"
     fix_owner "${TRIM_PKGVAR}"

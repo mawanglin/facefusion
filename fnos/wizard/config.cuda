@@ -4,16 +4,20 @@
         "items": [
             {
                 "type": "tips",
-                "helpText": "修改硬件加速后端或附加启动参数后应用会自动重启生效。如需访问其他存储空间目录，可在应用设置 → <b>授权目录</b>中添加并重启，它们会挂载到 <b>/mnt/目录名</b> 下。"
+                "helpText": "<b>设置里每一项默认都是“保持不变”或留空</b>，只改你动过的项，保存后应用会自动重启生效。如需清空附加启动参数，请填入 <b>-</b>。"
             },
             {
                 "type": "radio",
                 "field": "wizard_accel",
                 "label": "推理硬件加速后端",
-                "initValue": "auto",
+                "initValue": "keep",
                 "options": [
                     {
-                        "label": "自动检测（推荐：优先 NVIDIA CUDA → Intel 核显 OpenVINO → CPU）",
+                        "label": "保持不变",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "自动检测（优先 NVIDIA CUDA → Intel 核显 OpenVINO → CPU）",
                         "value": "auto"
                     },
                     {
@@ -34,8 +38,12 @@
                 "type": "radio",
                 "field": "wizard_gateway_access",
                 "label": "哪些飞牛账号可以通过飞牛桌面打开",
-                "initValue": "admin",
+                "initValue": "keep",
                 "options": [
+                    {
+                        "label": "保持不变",
+                        "value": "keep"
+                    },
                     {
                         "label": "仅管理员",
                         "value": "admin"
@@ -49,7 +57,7 @@
             {
                 "type": "text",
                 "field": "wizard_args",
-                "label": "附加启动参数（可选，空格分隔）",
+                "label": "附加启动参数（留空则不修改，填 - 清空）",
                 "initValue": "",
                 "rules": [
                     {
@@ -61,20 +69,53 @@
         ]
     },
     {
+        "stepTitle": "模型目录",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "模型可以放在本应用的共享文件夹「@SHARE@」里（默认），也可以放在<b>授权给本应用的文件夹</b>里：先在飞牛应用中心本应用的<b>设置 → 授权目录</b>添加一个文件夹（如 Model），此处选「授权目录里的文件夹」并保存重启，模型会放进其下的 <b>FaceFusion</b> 子文件夹（若直接授权名为 FaceFusion 的文件夹则直接使用）。<b>CUDA 版和 ROCm 版授权同一个文件夹即共用同一个模型库</b>。原来下载在「@SHARE@」里的模型不会被删除。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_models",
+                "label": "模型存放位置",
+                "initValue": "keep",
+                "options": [
+                    {
+                        "label": "保持不变",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "本应用的共享文件夹「@SHARE@」",
+                        "value": "own"
+                    },
+                    {
+                        "label": "授权目录里的文件夹（其下的 FaceFusion 子文件夹；CUDA 与 ROCm 共用）",
+                        "value": "shared"
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "stepTitle": "直连端口（可选）",
         "items": [
             {
                 "type": "tips",
-                "helpText": "FaceFusion 自身没有登录功能。直连端口不经过飞牛登录，任何能访问该端口的人都可以使用这台 NAS 上的显卡，因此开启时<b>必须设置访问密码</b>。"
+                "helpText": "FaceFusion 自身没有登录功能。开启直连端口时必须已设置访问密码；端口、用户名和密码留空则保持不变。"
             },
             {
                 "type": "radio",
                 "field": "wizard_direct",
                 "label": "直连端口访问",
-                "initValue": "true",
+                "initValue": "keep",
                 "options": [
                     {
-                        "label": "开启：也可以通过 http://NAS-IP:端口 访问（需要下面的用户名和密码）",
+                        "label": "保持不变",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "开启：也可以通过 http://NAS-IP:端口 访问（需要用户名和密码）",
                         "value": "true"
                     },
                     {
@@ -86,15 +127,11 @@
             {
                 "type": "text",
                 "field": "wizard_port",
-                "label": "网页访问端口",
-                "initValue": "@PORT@",
+                "label": "网页访问端口（留空则不修改）",
+                "initValue": "",
                 "rules": [
                     {
-                        "required": true,
-                        "message": "请输入端口"
-                    },
-                    {
-                        "pattern": "^([1-9][0-9]{3,4})$",
+                        "pattern": "^([1-9][0-9]{3,4})?$",
                         "message": "端口须为 1000-65535 的数字"
                     }
                 ]
@@ -102,15 +139,11 @@
             {
                 "type": "text",
                 "field": "wizard_username",
-                "label": "登录用户名",
-                "initValue": "admin",
+                "label": "登录用户名（留空则不修改；改用户名时需同时输入新密码）",
+                "initValue": "",
                 "rules": [
                     {
-                        "required": true,
-                        "message": "请输入用户名"
-                    },
-                    {
-                        "pattern": "^[A-Za-z0-9_.-]{1,32}$",
+                        "pattern": "^([A-Za-z0-9_.-]{1,32})?$",
                         "message": "仅限字母、数字、_ . -"
                     }
                 ]

@@ -1,10 +1,10 @@
 #!/bin/bash
 # Sourced by session.sh. Runs inside the sandbox.
 
-# GATEWAY_PREFIX and FNOS_VARIANT (cuda | rocm), written by build-fpk.sh
+# GATEWAY_PREFIX, FNOS_VARIANT, FNOS_DEFAULT_PORT, FNOS_BACKEND_PORT_PREF
 . /opt/fnos/backend.env
 
-PORT="${FACEFUSION_PORT:-7860}"
+PORT="${FACEFUSION_PORT:-${FNOS_DEFAULT_PORT:-7860}}"
 GATEWAY_ACCESS="${FACEFUSION_GATEWAY_ACCESS:-admin}"
 DIRECT="${FACEFUSION_DIRECT:-true}"
 HTPASSWD="${HOME}/.htpasswd"
@@ -33,13 +33,64 @@ for port in (int(sys.argv[1]) if len(sys.argv) > 1 else 0, 0):
     break' "$@"
 }
 
+write_starting_page() {
+    local target="$1"
+    cat > "${target}" <<'HTML'
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="5">
+<title>FaceFusion 正在启动...</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f5f5; color: #222;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #141414; color: #eaeaea; }
+    .card { background: #1f1f1f; border-color: #2f2f2f; }
+    .muted { color: #a3a3a3; }
+  }
+  .card {
+    max-width: 460px; margin: 20px; padding: 28px 32px; border-radius: 12px;
+    background: #fff; border: 1px solid #e5e5e5; text-align: center;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  }
+  .spinner {
+    width: 36px; height: 36px; margin: 0 auto 18px;
+    border: 3px solid rgba(239, 68, 68, 0.2); border-top-color: #ef4444;
+    border-radius: 50%; animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h1 { font-size: 18px; margin: 0 0 10px; font-weight: 600; }
+  p { font-size: 14px; line-height: 1.6; margin: 0 0 8px; }
+  .muted { font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="spinner"></div>
+    <h1>FaceFusion 正在启动中</h1>
+    <p>首次启动会自动下载默认基础模型（约 1.3 GB，通常需要 1–5 分钟），模型将持久保存在模型目录中，后续重启无需重新下载。</p>
+    <p class="muted">页面每 5 秒自动刷新，服务就绪后将自动进入界面。</p>
+  </div>
+</body>
+</html>
+HTML
+}
+
 # nginx serves two listeners in front of Gradio:
 #  1. fnOS gateway unix socket (${GATEWAY_PREFIX}/ -> stripped to /)
-#  2. optional direct TCP port with Basic Auth (/ redirects to ${GATEWAY_PREFIX}/,
-#     which proxies identically to Gradio configured with GRADIO_ROOT_PATH=${GATEWAY_PREFIX})
+#  2. optional direct TCP port with Basic Auth (/ redirects to ${GATEWAY_PREFIX}/
+#     only after auth_basic succeeds)
 start_nginx() {
     local dir=/tmp/nginx allow direct=""
     mkdir -p "${dir}"
+    write_starting_page "${dir}/__fnos_starting__.html"
 
     case "${GATEWAY_ACCESS}" in
         all) allow='map $http_x_trim_userid $gateway_allowed { default 1; "" 0; }' ;;
@@ -53,6 +104,13 @@ start_nginx() {
         listen ${PORT};
         auth_basic \"FaceFusion\";
         auth_basic_user_file ${HTPASSWD};
+        error_page 502 503 504 =503 /__fnos_starting__.html;
+        location = /__fnos_starting__.html {
+            internal;
+            root ${dir};
+            default_type \"text/html; charset=utf-8\";
+            add_header Cache-Control \"no-store\";
+        }
         location = / {
             root /var/empty;
             try_files /__never__ @redir_root;
@@ -114,6 +172,13 @@ http {
         listen unix:${GATEWAY_SOCKET};
         if (\$gateway_allowed = 0) {
             return 403 "This fnOS account may not use this app (see the app's settings).\n";
+        }
+        error_page 502 503 504 =503 /__fnos_starting__.html;
+        location = /__fnos_starting__.html {
+            internal;
+            root ${dir};
+            default_type "text/html; charset=utf-8";
+            add_header Cache-Control "no-store";
         }
         location = ${GATEWAY_PREFIX} { return 302 ${GATEWAY_PREFIX}/; }
         location ${GATEWAY_PREFIX}/ {

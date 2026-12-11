@@ -9,5 +9,5 @@ if ! ( exec_as_app_user "${LAUNCH}" exec /bin/true ) >> "${LOG_FILE}" 2>&1; then
     fail "沙箱启动失败：系统可能禁用了非特权用户命名空间（user namespace），详见 ${LOG_FILE}"
 fi
 
-apply_wizard_settings
+apply_wizard_settings install
 exit 0

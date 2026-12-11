@@ -1,7 +1,7 @@
 #!/bin/bash
 . "$(dirname "$0")/common"
 
-apply_wizard_settings
+apply_wizard_settings config
 
 main="$(dirname "$0")/main"
 if "${main}" status; then

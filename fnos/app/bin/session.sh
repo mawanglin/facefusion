@@ -197,7 +197,7 @@ trap 'EXIT_CODE=0; cleanup' TERM INT
 
 select_backend
 
-BACKEND_PORT="$(pick_free_port 17860)"
+BACKEND_PORT="$(pick_free_port "${FNOS_BACKEND_PORT_PREF:-17860}")"
 NGINX_UPSTREAM="127.0.0.1:${BACKEND_PORT}"
 start_nginx
 

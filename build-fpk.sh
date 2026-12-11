@@ -375,21 +375,25 @@ prune_old_fpks() {
 
 build_variant() {
     local variant="$1"
-    local appname display_name share default_port desc
+    local appname display_name share other_share default_port backend_port_pref desc
     case "${variant}" in
         cuda)
             appname="facefusion-cuda"
             display_name="FaceFusion (CUDA)"
-            share="FaceFusion"
+            share="FaceFusion-CUDA"
+            other_share="FaceFusion-ROCm"
             default_port="7860"
-            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），内置 NVIDIA CUDA 12、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，自动探测硬件加速并运行于 bubblewrap 沙箱中。"
+            backend_port_pref="17860"
+            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），内置 NVIDIA CUDA 12、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 ROCm 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
             ;;
         rocm)
             appname="facefusion-rocm"
             display_name="FaceFusion (ROCm)"
-            share="FaceFusion"
-            default_port="7860"
-            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），同时内置 AMD gfx906（MI50/MI60/Radeon VII）专用 ROCm、主流 AMD ROCm 7.0、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，自动探测硬件加速并运行于 bubblewrap 沙箱中。"
+            share="FaceFusion-ROCm"
+            other_share="FaceFusion-CUDA"
+            default_port="7861"
+            backend_port_pref="17861"
+            desc="原生运行的 FaceFusion ${FF_VERSION}（无需 Docker），同时内置 AMD gfx906（MI50/MI60/Radeon VII）专用 ROCm、主流 AMD ROCm 7.0、Intel 核显 OpenVINO 与 CPU 全量推理运行环境，支持与 CUDA 版经授权目录共用模型库，运行于 bubblewrap 沙箱中。"
             ;;
         *)
             die "unknown variant: ${variant} (expected cuda | rocm | all)"
@@ -437,6 +441,9 @@ build_variant() {
     cat > "${pkg}/app/bin/backend.env" <<EOF
 GATEWAY_PREFIX=/app/${appname}
 FNOS_VARIANT=${variant}
+FNOS_OTHER_SHARE=${other_share}
+FNOS_DEFAULT_PORT=${default_port}
+FNOS_BACKEND_PORT_PREF=${backend_port_pref}
 EOF
 
     for f in manifest app/ui/config config/privilege config/resource wizard/install wizard/config wizard/uninstall; do
