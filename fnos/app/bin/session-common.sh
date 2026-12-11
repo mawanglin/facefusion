@@ -139,8 +139,8 @@ proxy_http_version 1.1;
 proxy_set_header Upgrade \$http_upgrade;
 proxy_set_header Connection \$connection_upgrade;
 proxy_set_header Host \$http_host;
-proxy_set_header X-Forwarded-Host \$http_host;
-proxy_set_header X-Forwarded-Proto \$scheme;
+proxy_set_header X-Forwarded-Host \$proxy_x_forwarded_host;
+proxy_set_header X-Forwarded-Proto \$proxy_x_forwarded_proto;
 proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
 proxy_set_header Authorization "";
 proxy_read_timeout 1d;
@@ -165,6 +165,8 @@ http {
     client_max_body_size 0;
     absolute_redirect off;
     map \$http_upgrade \$connection_upgrade { default upgrade; "" close; }
+    map \$http_x_forwarded_proto \$proxy_x_forwarded_proto { default \$http_x_forwarded_proto; "" \$scheme; }
+    map \$http_x_forwarded_host \$proxy_x_forwarded_host { default \$http_x_forwarded_host; "" \$http_host; }
     ${allow}
     upstream backend { server ${NGINX_UPSTREAM}; }
 
