@@ -1,0 +1,5 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+
+ensure_rootfs
+exit 0

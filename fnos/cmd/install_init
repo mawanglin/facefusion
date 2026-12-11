@@ -1,0 +1,5 @@
+#!/bin/bash
+if [ -n "${TRIM_PKGVAR:-}" ] && [ -d "${TRIM_PKGVAR}/rootfs" ]; then
+    rm -rf "${TRIM_PKGVAR:?}/rootfs"
+fi
+exit 0

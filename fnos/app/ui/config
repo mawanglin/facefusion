@@ -1,0 +1,14 @@
+{
+    ".url": {
+        "@APPNAME@.Application": {
+            "title": "@DISPLAY_NAME@",
+            "icon": "images/icon_{0}.png",
+            "type": "url",
+            "protocol": "",
+            "gatewayPrefix": "/app/@APPNAME@",
+            "gatewaySocket": "gateway.sock",
+            "url": "@GATEWAY_URL@",
+            "allUsers": false
+        }
+    }
+}

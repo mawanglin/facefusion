@@ -1,0 +1,27 @@
+[
+    {
+        "stepTitle": "卸载 @DISPLAY_NAME@",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "模型、任务记录、配置文件与输出文件都保存在共享文件夹「@SHARE@」中，<b>卸载不会删除它们</b>。应用数据目录里保存的是缓存、日志和直连访问设置。"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_delete_data",
+                "label": "是否删除应用数据？",
+                "initValue": "false",
+                "options": [
+                    {
+                        "label": "保留，以便重新安装后继续使用",
+                        "value": "false"
+                    },
+                    {
+                        "label": "删除（不可恢复）",
+                        "value": "true"
+                    }
+                ]
+            }
+        ]
+    }
+]

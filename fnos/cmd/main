@@ -1,0 +1,77 @@
+#!/bin/bash
+# start | stop | status for FaceFusion.
+
+. "$(dirname "$0")/common"
+
+STOP_TIMEOUT=30
+
+is_running() {
+    [ -r "${PID_FILE}" ] || return 1
+    local pid
+    pid="$(tr -d '[:space:]' < "${PID_FILE}")"
+    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+}
+
+descendants() {
+    local child
+    for child in $(ps -o pid= --ppid "$1"); do
+        echo "${child}"
+        descendants "${child}"
+    done
+}
+
+start_process() {
+    is_running && return 0
+
+    log_is_big && rotate_log
+    log_msg "starting"
+    log_msg "authorized directories (TRIM_DATA_ACCESSIBLE_PATHS): ${TRIM_DATA_ACCESSIBLE_PATHS:-<none>}"
+    ensure_rootfs
+    setsid bash -c '. "$0"; exec_as_app_user bash "${LAUNCH}"' "$(dirname "$0")/common" >> "${LOG_FILE}" 2>&1 < /dev/null &
+    local app_pid=$!
+    echo "${app_pid}" > "${PID_FILE}"
+    setsid bash -c '. "$0"; rotate_log_while_running "$1"' "$(dirname "$0")/common" "${app_pid}" > /dev/null 2>&1 < /dev/null &
+
+    sleep 2
+    is_running || fail "FaceFusion 启动失败，详见 ${LOG_FILE}"
+}
+
+stop_process() {
+    is_running || { rm -f "${PID_FILE}"; return 0; }
+    local pid
+    pid="$(tr -d '[:space:]' < "${PID_FILE}")"
+    log_msg "stopping (pid ${pid})"
+
+    local p
+    for p in $(descendants "${pid}"); do
+        if grep -qa '/opt/fnos/session.sh' "/proc/${p}/cmdline" 2>/dev/null; then
+            kill -TERM "${p}" 2>/dev/null
+        fi
+    done
+
+    local count=0
+    while kill -0 "${pid}" 2>/dev/null && [ "${count}" -lt "${STOP_TIMEOUT}" ]; do
+        sleep 1
+        count=$((count + 1))
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+        log_msg "graceful stop timed out, killing"
+        kill -KILL "${pid}" 2>/dev/null
+    fi
+    rm -f "${PID_FILE}"
+}
+
+case "$1" in
+start)
+    start_process
+    ;;
+stop)
+    stop_process
+    ;;
+status)
+    is_running && exit 0 || exit 3
+    ;;
+*)
+    exit 1
+    ;;
+esac

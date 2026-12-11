@@ -5,3 +5,7 @@ __pycache__
 .idea
 .jobs
 .vscode
+build-fnos
+dist-fnos
+fnos-cache
+

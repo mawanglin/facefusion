@@ -1,0 +1,10 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+
+rm -rf "${TRIM_PKGVAR:?}/rootfs"
+
+if [ "${wizard_delete_data:-false}" = "true" ] && [ -n "${TRIM_PKGVAR}" ]; then
+    rm -rf "${TRIM_PKGVAR:?}/home" "${SETTINGS_FILE}" "${TRIM_PKGVAR:?}/passwd" "${TRIM_PKGVAR:?}/group"
+    rm -f "${LOG_FILE}" "${LOG_FILE}".[0-9]*
+fi
+exit 0

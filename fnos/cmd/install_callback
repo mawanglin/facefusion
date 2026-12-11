@@ -1,0 +1,13 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+
+mkdir -p "${TRIM_PKGVAR}"
+fix_owner "${TRIM_PKGVAR}"
+ensure_rootfs
+
+if ! ( exec_as_app_user "${LAUNCH}" exec /bin/true ) >> "${LOG_FILE}" 2>&1; then
+    fail "沙箱启动失败：系统可能禁用了非特权用户命名空间（user namespace），详见 ${LOG_FILE}"
+fi
+
+apply_wizard_settings
+exit 0

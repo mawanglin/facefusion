@@ -1,0 +1,11 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+
+apply_wizard_settings
+
+main="$(dirname "$0")/main"
+if "${main}" status; then
+    "${main}" stop
+    "${main}" start
+fi
+exit 0

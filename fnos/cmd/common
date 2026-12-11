@@ -1,0 +1,136 @@
+#!/bin/bash
+# Shared helpers for cmd/* scripts. Sourced, not executed.
+
+LAUNCH="${TRIM_APPDEST}/bin/launch.sh"
+LOG_FILE="${TRIM_PKGVAR}/facefusion.log"
+PID_FILE="${TRIM_PKGVAR}/facefusion.pid"
+SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
+LOG_MAX_BYTES="${FACEFUSION_LOG_MAX_BYTES:-$((10 * 1024 * 1024))}"
+LOG_KEEP=2
+LOG_CHECK_SECONDS="${FACEFUSION_LOG_CHECK_SECONDS:-60}"
+
+log_msg() {
+    echo "$(date '+%F %T') [cmd] $*" >> "${LOG_FILE}"
+}
+
+log_is_big() {
+    [ -f "${LOG_FILE}" ] && [ "$(stat -c %s "${LOG_FILE}")" -gt "${LOG_MAX_BYTES}" ]
+}
+
+rotate_log() {
+    local i
+    for ((i = LOG_KEEP; i > 1; i--)); do
+        [ -f "${LOG_FILE}.$((i - 1))" ] && mv -f "${LOG_FILE}.$((i - 1))" "${LOG_FILE}.${i}"
+    done
+    cp -fp "${LOG_FILE}" "${LOG_FILE}.1" && : > "${LOG_FILE}"
+}
+
+rotate_log_while_running() {
+    local pid="$1" waited=0
+    while kill -0 "${pid}" 2>/dev/null; do
+        sleep 1
+        waited=$((waited + 1))
+        [ "${waited}" -ge "${LOG_CHECK_SECONDS}" ] || continue
+        waited=0
+        if log_is_big; then
+            rotate_log
+            log_msg "log rotated (over ${LOG_MAX_BYTES} bytes; previous is facefusion.log.1)"
+        fi
+    done
+}
+
+fail() {
+    log_msg "ERROR: $*"
+    [ -n "${TRIM_TEMP_LOGFILE:-}" ] && echo "$*" > "${TRIM_TEMP_LOGFILE}"
+    exit 1
+}
+
+exec_as_app_user() {
+    if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+        exec setpriv --reuid="${TRIM_UID}" --regid="${TRIM_GID}" --init-groups -- "$@"
+    fi
+    exec "$@"
+}
+
+fix_owner() {
+    if [ "$(id -u)" = "0" ] && [ -n "${TRIM_UID:-}" ]; then
+        chown -R "${TRIM_UID}:${TRIM_GID}" "$@"
+    fi
+}
+
+ensure_rootfs() {
+    local id archive base dest
+    id="$(cat "${TRIM_APPDEST}/rootfs.id")"
+    archive="${TRIM_APPDEST}/rootfs.tgz"
+    base="${TRIM_PKGVAR}/rootfs"
+    dest="${base}/${id}"
+
+    if [ ! -f "${dest}/.complete" ]; then
+        log_msg "unpacking rootfs ${id}"
+        rm -rf "${dest}" "${dest}.partial"
+        mkdir -p "${dest}.partial"
+        tar -xzf "${archive}" -C "${dest}.partial" --no-same-owner --delay-directory-restore \
+            >> "${LOG_FILE}" 2>&1 || { rm -rf "${dest}.partial"; fail "解压运行环境失败，详见 ${LOG_FILE}"; }
+        touch "${dest}.partial/.complete"
+        mv "${dest}.partial" "${dest}"
+        log_msg "rootfs ${id} unpacked"
+    fi
+
+    local old
+    for old in "${base}"/*; do
+        [ "${old}" = "${dest}" ] || rm -rf "${old}"
+    done
+    fix_owner "${base}"
+}
+
+has_unsafe_char() {
+    local s="$1" c
+    for c in "'" '"' '\' '`' '$' ';' '&' '|' '<' '>' '(' ')' '{' '}' '*' '?' '!' '#' $'\n' $'\r' $'\t'; do
+        [[ "${s}" == *"${c}"* ]] && return 0
+    done
+    return 1
+}
+
+apply_wizard_settings() {
+    local port="${wizard_port:-7860}"
+    local user="${wizard_username:-admin}"
+    local access="${wizard_gateway_access:-admin}"
+    local direct="${wizard_direct:-true}"
+    local accel="${wizard_accel:-auto}"
+    local args="${wizard_args:-}"
+    local htpasswd="${TRIM_PKGVAR}/home/.htpasswd"
+
+    [[ "${port}" =~ ^[0-9]+$ ]] && [ "${port}" -ge 1024 ] && [ "${port}" -le 65535 ] \
+        || fail "端口无效：${port}"
+    [[ "${user}" =~ ^[A-Za-z0-9_.-]{1,32}$ ]] || fail "用户名无效：${user}"
+    [[ "${access}" =~ ^(admin|all)$ ]] || fail "访问权限设置无效：${access}"
+    [[ "${direct}" =~ ^(true|false)$ ]] || fail "直连端口设置无效：${direct}"
+    [[ "${accel}" =~ ^(auto|cuda|rocm-gfx906|rocm-std|openvino|cpu)$ ]] || fail "硬件加速设置无效：${accel}"
+    if has_unsafe_char "${args}"; then
+        fail "附加启动参数含有不允许的字符（不能有引号、反斜杠、\$ ; & | < > ( ) { } * ? ! # 和换行）"
+    fi
+
+    mkdir -p "${TRIM_PKGVAR}/home"
+    fix_owner "${TRIM_PKGVAR}"
+    if [ -n "${wizard_password:-}" ]; then
+        [ "${#wizard_password}" -ge 6 ] || fail "密码至少 6 位"
+        printf '%s\n' "${wizard_password}" \
+            | exec_as_app_user "${TRIM_APPDEST}/bin/set-password.sh" "${user}" \
+            >> "${LOG_FILE}" 2>&1 || fail "创建访问密码失败，详见 ${LOG_FILE}"
+        log_msg "access password set for user ${user}"
+    elif [ "${direct}" = "true" ] && [ ! -s "${htpasswd}" ]; then
+        fail "开启直连端口时需要设置访问密码"
+    elif [ "${direct}" = "true" ] && ! grep -q "^${user}:" "${htpasswd}"; then
+        fail "修改用户名时需要同时输入新密码"
+    fi
+
+    {
+        echo "FACEFUSION_PORT=${port}"
+        echo "FACEFUSION_USER=${user}"
+        echo "FACEFUSION_GATEWAY_ACCESS=${access}"
+        echo "FACEFUSION_DIRECT=${direct}"
+        echo "FACEFUSION_ACCEL=${accel}"
+        echo "FACEFUSION_ARGS='${args}'"
+    } > "${SETTINGS_FILE}"
+    fix_owner "${TRIM_PKGVAR}"
+}
